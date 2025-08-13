@@ -4,6 +4,7 @@ var image = new Image(60, 45);
 var points = [];
 var POINT_SIZE = 10;
 var scaleMode = 'manual'; // manual/auto
+const imageUrl = 'hamster.jpeg';
 
 function start() {
 	var canvas, ctx, 
@@ -49,7 +50,7 @@ function start() {
 		forceDraw();
 	};
 
-	image.src = 'https://mdn.mozillademos.org/files/5397/rhino.jpg';
+	image.src = imageUrl;
 
 	var dragStartX = 0,
 		dragStartY = 0,
