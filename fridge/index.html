@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#c9b88c">
+  <title>Fridge Lock — handle puzzle</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 16px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #2e2a24;
+      background: #c9b88c;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 38% 22%, #f6e8b6 0, #e2d2a3 42%, transparent 76%),
+        repeating-linear-gradient(101deg, transparent 0 58px, #79684515 59px 61px),
+        #c9b88c;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .2;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E");
+    }
+
+    .page {
+      width: min(980px, calc(100% - 32px));
+      min-height: 100vh;
+      margin: auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      align-items: center;
+      gap: clamp(24px, 4vw, 52px);
+      padding: 34px 0;
+    }
+
+    .field-area { min-width: 0; width: 100%; display: flex; flex-direction: column; align-items: center; }
+    .scene { --cell: clamp(34px, 5.2vw, 49px); position: relative; padding: 36px 18px 22px 10px; }
+    .lock-assembly { position: relative; width: max-content; transform: rotate(-1.5deg); }
+
+    .cabinet {
+      position: absolute;
+      inset: 20px 0 8px 20px;
+      border: 3px solid #6f5639;
+      border-radius: 22px 16px 25px 20px;
+      background: linear-gradient(100deg, #f8eab9 0%, #d2b579 73%, #b78349 100%);
+      box-shadow: 12px 12px 0 #715c3c66, inset 7px 0 12px #fff3cc, inset -12px 0 12px #8a59324a;
+      transform: rotate(1deg);
+    }
+
+    .cabinet::before, .cabinet::after {
+      content: "";
+      position: absolute;
+      right: -11px;
+      width: 15px;
+      height: 40px;
+      border: 2px solid #473b2c;
+      border-radius: 7px;
+      background: linear-gradient(90deg, #7d7868, #e4d7a4 45%, #6d5940);
+      box-shadow: 2px 3px 1px #3e302856;
+    }
+    .cabinet::before { top: 24%; }
+    .cabinet::after { bottom: 13%; }
+
+    .lock {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      width: max-content;
+      min-width: min(260px, calc(100vw - 60px));
+      min-height: 260px;
+      padding: 19px 15px 15px;
+      border: 3px solid #292a29;
+      border-radius: 8px 13px 10px 8px;
+      background: linear-gradient(111deg, #d5d6d2 0%, #aeb0af 20%, #8e9293 83%, #676d6e 100%);
+      box-shadow: 8px 9px 0 #585c5d, 12px 13px 2px #272a2aab, inset 4px 3px 3px #f4f4ed, inset -5px -5px 5px #44494d7a;
+    }
+
+    .lock::before, .lock::after {
+      content: "";
+      position: absolute;
+      left: -14px;
+      width: 13px;
+      height: 14px;
+      border: 2px solid #272a2b;
+      border-radius: 4px 0 0 4px;
+      background: #797e7e;
+      box-shadow: inset 2px 2px #dce0db;
+    }
+    .lock::before { top: 18%; }
+    .lock::after { bottom: 16%; }
+
+    .bolts, .grid { display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); gap: 2px; }
+    .bolts { position: absolute; z-index: 0; top: -20px; left: 50%; height: 28px; justify-items: center; align-items: end; transform: translateX(-50%); }
+    .bolt {
+      position: relative;
+      width: 18px;
+      height: 47px;
+      border: 2px solid #282b2b;
+      border-radius: 5px 5px 3px 3px;
+      background: linear-gradient(90deg, #454849 0, #cfd1cc 26%, #faf6df 52%, #777c7d 85%);
+      box-shadow: 3px 2px 1px #292c2d94, inset 0 2px #fff9;
+      transform: translateY(-17px);
+      transition: transform .48s cubic-bezier(.2, 1.4, .45, 1), filter .48s;
+    }
+    .bolt::after {
+      content: "";
+      position: absolute;
+      left: -3px;
+      right: -3px;
+      bottom: -3px;
+      height: 6px;
+      border: 2px solid #292b2b;
+      border-radius: 2px;
+      background: #8b8e88;
+    }
+    .bolt.open { transform: translateY(14px); filter: brightness(1.12); }
+
+    .grid { position: relative; }
+    .handle-button {
+      display: grid;
+      place-items: center;
+      width: var(--cell);
+      height: var(--cell);
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .handle-button:focus-visible { outline: 3px solid #f8d04e; outline-offset: -2px; }
+    .handle-button:hover .handle { filter: brightness(1.16); }
+    .handle-button:active .handle { scale: .88; }
+    .handle {
+      display: block;
+      width: 88%;
+      height: 42%;
+      overflow: visible;
+      filter: drop-shadow(2px 3px 0 #30343677);
+      transform: rotate(0);
+      transition: transform .33s cubic-bezier(.25, 1.35, .55, 1), scale .2s, filter .2s;
+    }
+    .handle-button.vertical .handle { transform: rotate(90deg); }
+    .svg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+    .panel {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      padding: 24px;
+      border: 2px solid #5b5241;
+      border-radius: 11px;
+      background: #eee3c5ed;
+      box-shadow: 5px 7px 0 #76694d55, inset 2px 2px #fff7dd;
+    }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    h1 { min-width: 0; margin: 0 0 5px; font-size: 1.55rem; line-height: 1.15; overflow-wrap: anywhere; }
+    .language-select { flex: none; width: 78px; height: 32px; padding: 2px 4px; border: 1px solid #867b62; border-radius: 5px; background: #fffaf0; color: #2e2a24; font: 700 .82rem system-ui, sans-serif; cursor: pointer; }
+    .intro { margin: 0 0 20px; color: #605745; font-size: .92rem; }
+    .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+    .size-setting { display: grid; gap: 5px; }
+    .size-setting label { font-size: .82rem; font-weight: 700; }
+    .size-control { display: flex; height: 39px; }
+    input {
+      width: min(100%, 90px);
+      min-width: 0;
+      height: 100%;
+      padding: 6px 9px;
+      border: 1px solid #867b62;
+      border-radius: 5px 0 0 5px;
+      background: #fffaf0;
+      color: #2e2a24;
+      font: inherit;
+      font-weight: 500;
+      appearance: textfield;
+    }
+    input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+    input:focus-visible { outline: 2px solid #7d6533; outline-offset: 1px; }
+    .stepper-buttons { display: grid; width: 28px; height: 39px; }
+    .stepper-button {
+      padding: 0;
+      border: 1px solid #867b62;
+      border-left: 0;
+      background: linear-gradient(#f8edca, #d8c493);
+      color: #3a352b;
+      font: 10px/1 system-ui, sans-serif;
+      cursor: pointer;
+    }
+    .stepper-button:first-child { border-radius: 0 5px 0 0; }
+    .stepper-button:last-child { border-top: 0; border-radius: 0 0 5px 0; }
+    .stepper-button:hover:not(:disabled) { background: #f7e7b6; }
+    .stepper-button:disabled { color: #9e988b; cursor: default; }
+    .stepper-button:focus-visible { position: relative; outline: 2px solid #7d6533; outline-offset: 1px; }
+    .actions { display: grid; gap: 9px; margin-top: 16px; }
+    button.action {
+      min-height: 39px;
+      padding: 7px 10px;
+      border: 1px solid #555042;
+      border-radius: 5px;
+      background: linear-gradient(#f9efcb, #d2b879);
+      box-shadow: 0 3px 0 #71654b;
+      color: #28251f;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.action:hover { background: linear-gradient(#fff5d5, #dec68d); }
+    button.action:active { transform: translateY(2px); box-shadow: 0 1px 0 #71654b; }
+    button[hidden] { display: none !important; }
+    .share-action { display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .share-icon { width: 18px; height: 18px; flex: none; }
+    .field-win {
+      margin: 8px auto 0;
+      min-height: 44px;
+      padding: 8px 17px;
+      border: 2px solid #554531;
+      border-radius: 9px;
+      background: linear-gradient(#fff4c4, #eac465);
+      box-shadow: 0 4px 0 #8e713f, 0 6px 15px #54432c66;
+      color: #302719;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      animation: win-pop .55s cubic-bezier(.2, 1.3, .45, 1) both;
+    }
+    .field-win:hover { filter: brightness(1.08); }
+    .field-win:active { translate: 0 2px; box-shadow: 0 2px 0 #8e713f; }
+    @keyframes win-pop {
+      0% { opacity: 0; transform: translateY(14px) scale(.8); }
+      65% { opacity: 1; transform: translateY(-4px) scale(1.06); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    button.primary { background: linear-gradient(#d4e5ac, #8baa58); }
+    button.primary:hover { background: linear-gradient(#e3f0c4, #a5c373); }
+    .status { min-height: 44px; margin: 18px 0 0; font-weight: 700; color: #4a4638; }
+    .status a { overflow-wrap: anywhere; color: #5b4975; }
+    .status.won { color: #326227; }
+    .hint { margin: 8px 0 0; color: #605745; font-size: .8rem; }
+
+    @media (max-width: 760px) {
+      .page { width: min(440px, calc(100% - 32px)); grid-template-columns: 1fr; gap: 24px; padding: 40px 0 32px; }
+      .scene { padding-top: 42px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="grip-metal" x2="0" y2="1">
+        <stop stop-color="#fffdf1"/>
+        <stop offset=".28" stop-color="#d4dbd8"/>
+        <stop offset=".56" stop-color="#80898b"/>
+        <stop offset=".82" stop-color="#566063"/>
+        <stop offset="1" stop-color="#bfc6c2"/>
+      </linearGradient>
+      <linearGradient id="hub-metal" x2="0" y2="1">
+        <stop stop-color="#fffdf0"/>
+        <stop offset=".3" stop-color="#bfc8c5"/>
+        <stop offset=".7" stop-color="#596367"/>
+        <stop offset="1" stop-color="#aeb6b2"/>
+      </linearGradient>
+      <symbol id="handle-shape" viewBox="0 0 100 44">
+        <path d="M10 6 C4 5 2 9 2 16 L2 30 C2 37 5 40 10 39 L39 32 L39 16 Z" fill="url(#grip-metal)" stroke="#25292b" stroke-width="3.5" stroke-linejoin="round"/>
+        <path d="M90 6 C96 5 98 9 98 16 L98 30 C98 37 95 40 90 39 L61 32 L61 16 Z" fill="url(#grip-metal)" stroke="#25292b" stroke-width="3.5" stroke-linejoin="round"/>
+        <path d="M8 13 C16 11 25 16 34 19 M92 13 C84 11 75 16 66 19" fill="none" stroke="#fffdf0" stroke-width="2.6" stroke-linecap="round" opacity=".95"/>
+        <path d="M8 34 L34 29 M92 34 L66 29" fill="none" stroke="#343d40" stroke-width="2.3" stroke-linecap="round" opacity=".7"/>
+        <rect x="34" y="10" width="32" height="27" rx="8" fill="url(#hub-metal)" stroke="#24292b" stroke-width="3.5"/>
+        <ellipse cx="49" cy="16" rx="10" ry="2.6" fill="#fffdf0" opacity=".7"/>
+        <path d="M39 13 V34 M61 13 V34" stroke="#3b4446" stroke-width="2" opacity=".7"/>
+      </symbol>
+    </defs>
+  </svg>
+  <main class="page">
+    <div class="field-area">
+      <div class="scene" id="scene" data-i18n-aria="scene" aria-label="Fridge combination lock">
+        <div class="cabinet" aria-hidden="true"></div>
+        <div class="lock-assembly">
+          <div class="bolts" id="bolts" data-i18n-aria="bolts" aria-label="Bolts"></div>
+          <div class="lock" id="lock">
+            <div class="grid" id="grid" role="group" data-i18n-aria="handles" aria-label="Lock handles"></div>
+          </div>
+        </div>
+      </div>
+      <button class="field-win" id="share-win" type="button" data-i18n="shareWin" hidden>🎉 Share victory</button>
+    </div>
+    <section class="panel" aria-labelledby="title">
+      <div class="panel-head">
+        <h1 id="title" data-i18n="title">Fridge Lock</h1>
+        <select id="language" class="language-select" data-i18n-aria="language" aria-label="Language">
+          <option value="en" aria-label="English">🇬🇧 EN</option>
+          <option value="ru" aria-label="Русский">🇷🇺 RU</option>
+          <option value="de" aria-label="Deutsch">🇩🇪 DE</option>
+          <option value="fr" aria-label="Français">🇫🇷 FR</option>
+        </select>
+      </div>
+      <p class="intro" data-i18n="intro">Turn every handle horizontal to release the bolts.</p>
+      <div class="settings">
+        <div class="size-setting">
+          <label for="rows" data-i18n="rows">Rows</label>
+          <div class="size-control">
+            <input id="rows" type="number" min="2" max="8" step="1" inputmode="numeric">
+            <div class="stepper-buttons">
+              <button class="stepper-button" type="button" data-target="rows" data-direction="1" data-i18n-aria="addRow" aria-label="Add row">▲</button>
+              <button class="stepper-button" type="button" data-target="rows" data-direction="-1" data-i18n-aria="removeRow" aria-label="Remove row">▼</button>
+            </div>
+          </div>
+        </div>
+        <div class="size-setting">
+          <label for="cols" data-i18n="cols">Columns</label>
+          <div class="size-control">
+            <input id="cols" type="number" min="2" max="8" step="1" inputmode="numeric">
+            <div class="stepper-buttons">
+              <button class="stepper-button" type="button" data-target="cols" data-direction="1" data-i18n-aria="addCol" aria-label="Add column">▲</button>
+              <button class="stepper-button" type="button" data-target="cols" data-direction="-1" data-i18n-aria="removeCol" aria-label="Remove column">▼</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="action" id="restart" type="button" data-i18n="restart">Restart</button>
+        <button class="action primary" id="new" type="button" data-i18n="newGame">New game</button>
+        <button class="action share-action" id="share" type="button">
+          <svg class="share-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m8.6 10.8 6.8-4.3m-6.8 6.7 6.8 4.3"/>
+            <circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="18" cy="19" r="2.5"/>
+          </svg>
+          <span data-i18n="share">Share</span>
+        </button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+      <p class="hint" data-i18n="hint">Turning a handle changes its entire row and column. An open bolt slides down.</p>
+    </section>
+  </main>
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const elements = { scene: $('scene'), grid: $('grid'), bolts: $('bolts'), rows: $('rows'), cols: $('cols'), status: $('status'), shareWin: $('share-win') };
+      const params = new URLSearchParams(location.search);
+      const translations = {
+        en: {
+          pageTitle: 'Fridge Lock — handle puzzle', title: 'Fridge Lock', language: 'Language',
+          intro: 'Turn every handle horizontal to release the bolts.', rows: 'Rows', cols: 'Columns',
+          addRow: 'Add row', removeRow: 'Remove row', addCol: 'Add column', removeCol: 'Remove column',
+          restart: 'Restart', newGame: 'New game', share: 'Share', shareWin: '🎉 Share victory',
+          hint: 'Turning a handle changes its entire row and column. An open bolt slides down.',
+          scene: 'Fridge combination lock', bolts: 'Bolts', handles: 'Lock handles',
+          handle: (r, c, vertical) => `Row ${r}, column ${c}: ${vertical ? 'vertical' : 'horizontal'}`,
+          bolt: (c, open) => `Bolt ${c}: ${open ? 'open' : 'closed'}`,
+          status: (moves, open, total) => `Moves: ${moves} · Open bolts: ${open} of ${total}`,
+          won: moves => `Fridge unlocked! Moves: ${moves}`,
+          victory: moves => `Solved in ${moves} moves 🎉`,
+          linkCopied: 'Link copied. Send it to a friend.', resultCopied: 'Result and link copied.',
+          copyLink: 'Copy this link: ', link: 'Link: '
+        },
+        ru: {
+          pageTitle: 'Холодильник — головоломка с ручками', title: 'Холодильник', language: 'Язык',
+          intro: 'Поверните все ручки горизонтально, чтобы открыть засовы.', rows: 'Строки', cols: 'Столбцы',
+          addRow: 'Добавить строку', removeRow: 'Убрать строку', addCol: 'Добавить столбец', removeCol: 'Убрать столбец',
+          restart: 'Начать заново', newGame: 'Новая игра', share: 'Поделиться', shareWin: '🎉 Поделиться победой',
+          hint: 'Поворот ручки меняет всю её строку и столбец. Открытый засов опускается.',
+          scene: 'Кодовый замок холодильника', bolts: 'Засовы', handles: 'Ручки замка',
+          handle: (r, c, vertical) => `Строка ${r}, столбец ${c}: ${vertical ? 'вертикально' : 'горизонтально'}`,
+          bolt: (c, open) => `Ригель ${c}: ${open ? 'открыт' : 'закрыт'}`,
+          status: (moves, open, total) => `Ходов: ${moves} · Открыто засовов: ${open} из ${total}`,
+          won: moves => `Холодильник открыт! Ходов: ${moves}`,
+          victory: moves => `Решил за ${moves} ходов 🎉`,
+          linkCopied: 'Ссылка скопирована — отправьте её другу.', resultCopied: 'Результат и ссылка скопированы.',
+          copyLink: 'Скопируйте ссылку: ', link: 'Ссылка: '
+        },
+        de: {
+          pageTitle: 'Kühlschrankschloss — Rätsel', title: 'Kühlschrankschloss', language: 'Sprache',
+          intro: 'Drehe alle Griffe waagerecht, um die Riegel zu öffnen.', rows: 'Zeilen', cols: 'Spalten',
+          addRow: 'Zeile hinzufügen', removeRow: 'Zeile entfernen', addCol: 'Spalte hinzufügen', removeCol: 'Spalte entfernen',
+          restart: 'Neustart', newGame: 'Neues Spiel', share: 'Teilen', shareWin: '🎉 Sieg teilen',
+          hint: 'Ein Griff dreht seine ganze Zeile und Spalte. Ein offener Riegel fährt nach unten.',
+          scene: 'Kühlschrankschloss', bolts: 'Riegel', handles: 'Schlossgriffe',
+          handle: (r, c, vertical) => `Zeile ${r}, Spalte ${c}: ${vertical ? 'senkrecht' : 'waagerecht'}`,
+          bolt: (c, open) => `Riegel ${c}: ${open ? 'offen' : 'geschlossen'}`,
+          status: (moves, open, total) => `Züge: ${moves} · Offene Riegel: ${open} von ${total}`,
+          won: moves => `Kühlschrank offen! Züge: ${moves}`,
+          victory: moves => `In ${moves} Zügen gelöst 🎉`,
+          linkCopied: 'Link kopiert. Teile ihn mit Freunden.', resultCopied: 'Ergebnis und Link kopiert.',
+          copyLink: 'Link kopieren: ', link: 'Link: '
+        },
+        fr: {
+          pageTitle: 'Serrure du frigo — casse-tête', title: 'Serrure du frigo', language: 'Langue',
+          intro: 'Mettez toutes les poignées à l’horizontale pour ouvrir les verrous.', rows: 'Lignes', cols: 'Colonnes',
+          addRow: 'Ajouter une ligne', removeRow: 'Retirer une ligne', addCol: 'Ajouter une colonne', removeCol: 'Retirer une colonne',
+          restart: 'Recommencer', newGame: 'Nouvelle partie', share: 'Partager', shareWin: '🎉 Partager la victoire',
+          hint: 'Tourner une poignée change sa ligne et sa colonne. Un verrou ouvert descend.',
+          scene: 'Serrure du frigo', bolts: 'Verrous', handles: 'Poignées de la serrure',
+          handle: (r, c, vertical) => `Ligne ${r}, colonne ${c} : ${vertical ? 'verticale' : 'horizontale'}`,
+          bolt: (c, open) => `Verrou ${c} : ${open ? 'ouvert' : 'fermé'}`,
+          status: (moves, open, total) => `Coups : ${moves} · Verrous ouverts : ${open} sur ${total}`,
+          won: moves => `Frigo ouvert ! Coups : ${moves}`,
+          victory: moves => `Résolu en ${moves} coups 🎉`,
+          linkCopied: 'Lien copié. Envoyez-le à un ami.', resultCopied: 'Résultat et lien copiés.',
+          copyLink: 'Copiez ce lien : ', link: 'Lien : '
+        }
+      };
+      const size = (value, fallback) => {
+        const n = Number(value);
+        return Number.isInteger(n) && n >= 2 && n <= 8 ? n : fallback;
+      };
+      const freshSeed = () => {
+        const bytes = new Uint32Array(2);
+        crypto.getRandomValues(bytes);
+        return Array.from(bytes, n => n.toString(36)).join('-');
+      };
+      let config = {
+        rows: size(params.get('m'), 4),
+        cols: size(params.get('n'), 4),
+        lang: Object.hasOwn(translations, params.get('lang')) ? params.get('lang') : 'en',
+        seed: params.get('seed') || freshSeed()
+      };
+      let board = [];
+      let moves = 0;
+      const tr = () => translations[config.lang];
+
+      function applyLanguage() {
+        const words = tr();
+        document.documentElement.lang = config.lang;
+        document.title = words.pageTitle;
+        $('language').value = config.lang;
+        document.querySelectorAll('[data-i18n]').forEach(node => { node.textContent = words[node.dataset.i18n]; });
+        document.querySelectorAll('[data-i18n-aria]').forEach(node => { node.setAttribute('aria-label', words[node.dataset.i18nAria]); });
+      }
+
+      function rng(seed) {
+        let value = 2166136261;
+        for (const char of seed) value = Math.imul(value ^ char.charCodeAt(0), 16777619);
+        return () => {
+          value += 0x6d2b79f5;
+          let x = value;
+          x = Math.imul(x ^ x >>> 15, x | 1);
+          x ^= x + Math.imul(x ^ x >>> 7, x | 61);
+          return ((x ^ x >>> 14) >>> 0) / 4294967296;
+        };
+      }
+
+      function turn(state, row, col) {
+        for (let r = 0; r < config.rows; r++) {
+          for (let c = 0; c < config.cols; c++) {
+            if (r === row || c === col) state[r * config.cols + c] ^= 1;
+          }
+        }
+      }
+
+      function startingBoard() {
+        const state = Array(config.rows * config.cols).fill(0);
+        if (config.seed === 'open') return state;
+        if (config.seed === 'closed') return state.fill(1);
+        const random = rng(`${config.rows}x${config.cols}:${config.seed}`);
+        for (let i = 0; i < 4 + Math.ceil(state.length * .8); i++) {
+          turn(state, Math.floor(random() * config.rows), Math.floor(random() * config.cols));
+        }
+        if (state.every(v => v === 0)) turn(state, 0, 0);
+        return state;
+      }
+
+      function gameUrl(base = location.href) {
+        const url = new URL(base);
+        url.searchParams.set('m', config.rows);
+        url.searchParams.set('n', config.cols);
+        url.searchParams.set('lang', config.lang);
+        url.searchParams.set('seed', config.seed);
+        return url;
+      }
+
+      function syncUrl() {
+        history.replaceState(null, '', gameUrl());
+      }
+
+      function fitCell() {
+        const available = elements.scene.parentElement.clientWidth - 64 - (config.cols - 1) * 2;
+        const maximum = config.rows <= 3 && config.cols <= 3 ? 64 : 49;
+        const cell = Math.max(24, Math.min(maximum, Math.floor(available / config.cols)));
+        elements.scene.style.setProperty('--cell', `${cell}px`);
+      }
+
+      function render() {
+        applyLanguage();
+        fitCell();
+        elements.scene.style.setProperty('--cols', config.cols);
+        elements.rows.value = config.rows;
+        elements.cols.value = config.cols;
+        document.querySelectorAll('.stepper-button').forEach(button => {
+          const value = config[button.dataset.target];
+          button.disabled = button.dataset.direction === '1' ? value === 8 : value === 2;
+        });
+        elements.grid.replaceChildren();
+        elements.bolts.replaceChildren();
+        for (let c = 0; c < config.cols; c++) {
+          const bolt = document.createElement('span');
+          bolt.className = 'bolt';
+          bolt.setAttribute('aria-label', tr().bolt(c + 1, false));
+          elements.bolts.append(bolt);
+        }
+        for (let r = 0; r < config.rows; r++) {
+          for (let c = 0; c < config.cols; c++) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'handle-button';
+            button.innerHTML = '<svg class="handle" viewBox="0 0 100 44" aria-hidden="true" focusable="false"><use href="#handle-shape"></use></svg>';
+            button.addEventListener('click', () => {
+              turn(board, r, c);
+              moves++;
+              update();
+            });
+            elements.grid.append(button);
+          }
+        }
+        update();
+      }
+
+      function update() {
+        const words = tr();
+        const buttons = elements.grid.children;
+        const bolts = elements.bolts.children;
+        for (let r = 0; r < config.rows; r++) {
+          for (let c = 0; c < config.cols; c++) {
+            const vertical = Boolean(board[r * config.cols + c]);
+            const button = buttons[r * config.cols + c];
+            button.classList.toggle('vertical', vertical);
+            button.setAttribute('aria-label', words.handle(r + 1, c + 1, vertical));
+            button.setAttribute('aria-pressed', String(vertical));
+          }
+        }
+        for (let c = 0; c < config.cols; c++) {
+          let open = true;
+          for (let r = 0; r < config.rows; r++) open &&= board[r * config.cols + c] === 0;
+          bolts[c].classList.toggle('open', open);
+          bolts[c].setAttribute('aria-label', words.bolt(c + 1, open));
+        }
+        const won = board.every(v => v === 0);
+        elements.shareWin.hidden = !won || config.seed === 'open' || config.seed === 'closed';
+        elements.status.classList.toggle('won', won);
+        elements.status.textContent = won ? words.won(moves) : words.status(moves, elements.bolts.querySelectorAll('.open').length, config.cols);
+      }
+
+      function start(next) {
+        config = next;
+        board = startingBoard();
+        moves = 0;
+        syncUrl();
+        render();
+      }
+
+      function applySize() {
+        const rows = size(elements.rows.value, NaN);
+        const cols = size(elements.cols.value, NaN);
+        if (rows && cols && (rows !== config.rows || cols !== config.cols)) {
+          start({ ...config, rows, cols });
+        }
+      }
+      for (const input of [elements.rows, elements.cols]) {
+        input.addEventListener('input', applySize);
+        input.addEventListener('change', () => {
+          if (!size(input.value, NaN)) input.value = config[input.id];
+        });
+      }
+      document.querySelectorAll('.stepper-button').forEach(button => {
+        button.addEventListener('click', () => {
+          const key = button.dataset.target;
+          const value = size(elements[key].value, config[key]);
+          const next = Math.min(8, Math.max(2, value + Number(button.dataset.direction)));
+          if (next !== config[key]) start({ ...config, [key]: next });
+        });
+      });
+      $('language').addEventListener('change', () => {
+        config.lang = $('language').value;
+        syncUrl();
+        applyLanguage();
+        update();
+      });
+      $('restart').addEventListener('click', () => start({ ...config }));
+      $('new').addEventListener('click', () => start({ ...config, seed: freshSeed() }));
+      async function shareGame(victory = false) {
+        const words = tr();
+        const message = victory ? words.victory(moves) : '';
+        const url = gameUrl(location.protocol === 'file:' ? 'https://porfirion.github.io/fridge/' : location.href).href;
+        const mobile = navigator.userAgentData?.mobile === true || /Android|iPhone|iPod/i.test(navigator.userAgent);
+        if (mobile && location.protocol === 'https:' && typeof navigator.share === 'function') {
+          try {
+            await navigator.share({ title: words.title, text: message, url });
+            return;
+          } catch (error) {
+            if (error?.name === 'AbortError') return;
+          }
+        }
+        try {
+          await navigator.clipboard.writeText(message ? `${message}\n${url}` : url);
+          elements.status.textContent = message ? words.resultCopied : words.linkCopied;
+        } catch {
+          const link = document.createElement('a');
+          link.href = url;
+          link.textContent = url;
+          elements.status.replaceChildren(message ? `${message} · ${words.link}` : words.copyLink, link);
+        }
+      }
+      $('share').addEventListener('click', () => shareGame());
+      elements.shareWin.addEventListener('click', () => shareGame(true));
+      window.addEventListener('resize', fitCell);
+      start(config);
+    })();
+  </script>
+</body>
+</html>
