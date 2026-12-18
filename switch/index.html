@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#302843">
+  <title>Switch Them All</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 16px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #30283b;
+      background: #e7dbea;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(circle at 18% 17%, #fff8cc 0, transparent 33%),
+        radial-gradient(circle at 85% 85%, #f7cbdc 0, transparent 39%),
+        linear-gradient(135deg, #c8c0e0, #f3e5e9 57%, #d2d7ee);
+    }
+    .layout {
+      width: min(1050px, calc(100% - 32px));
+      min-height: 100vh;
+      margin: auto;
+      padding: 32px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(24px, 5vw, 64px);
+    }
+    .machine {
+      width: min(560px, 100%);
+      min-width: 0;
+      padding: clamp(16px, 3vw, 25px);
+      border: 3px solid #241e31;
+      border-radius: 27px;
+      background: linear-gradient(145deg, #6d627e, #3e354e 55%, #2c2639);
+      box-shadow: 9px 11px 0 #29233a, 15px 19px 25px #30294077, inset 3px 4px #a59bad, inset -5px -5px #1f1b2b;
+    }
+    .machine-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 1px 5px 16px;
+      color: #fff3d4;
+    }
+    .machine-title { font-size: .82rem; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; }
+    .lights { display: flex; gap: 7px; }
+    .lights span {
+      width: 10px;
+      height: 10px;
+      border: 1.5px solid #211b2b;
+      border-radius: 50%;
+      background: #ffcf6a;
+      box-shadow: 0 0 8px #ffc459, inset 1px 1px #fff3c9;
+    }
+    .lights span:nth-child(2) { background: #eb82ab; box-shadow: 0 0 8px #ef8cab; }
+    .lights span:nth-child(3) { background: #a7e1b5; box-shadow: 0 0 8px #a7e1b5; }
+    .screen {
+      min-height: 310px;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      border: 3px solid #211c2b;
+      border-radius: 17px;
+      background: radial-gradient(ellipse at 40% 15%, #fcf8de, #e1d7bc 68%, #bfb394);
+      box-shadow: inset 6px 6px 12px #695c6270, inset -4px -4px 5px #fff9, 0 3px #a79ca7;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+      gap: 6px;
+      width: min(100%, var(--board-width));
+      transition: filter .3s;
+    }
+    .board.won { filter: drop-shadow(0 0 12px #f8c35f); }
+    .tile {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      aspect-ratio: 1;
+      padding: 0;
+      border: 2px solid #3c3346;
+      border-radius: 12px;
+      background: linear-gradient(145deg, #fffdf6, var(--tint));
+      box-shadow: 0 4px 0 #55495d, inset 2px 2px #fff9, inset -3px -3px #69587c24;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tile:hover { filter: brightness(1.05); }
+    .tile:active { transform: translateY(3px); box-shadow: 0 1px 0 #55495d; }
+    .tile:focus-visible { outline: 3px solid #ffbd52; outline-offset: 2px; }
+    .emoji { display: block; font-size: clamp(23px, 4vw, 39px); line-height: 1; user-select: none; }
+    .machine-bottom { height: 16px; margin: 17px 5px 0; border-top: 2px solid #a89cad66; border-radius: 50%; }
+    .field-win {
+      display: block;
+      margin: 17px auto 0;
+      min-height: 44px;
+      padding: 8px 18px;
+      border: 2px solid #5b3e4f;
+      border-radius: 10px;
+      background: linear-gradient(#fff4c4, #f3c866);
+      box-shadow: 0 4px 0 #8e6682, 0 0 18px #f7d27b88;
+      color: #38283c;
+      font: inherit;
+      font-weight: 900;
+      cursor: pointer;
+      animation: win-pop .55s cubic-bezier(.2, 1.3, .45, 1) both;
+    }
+    .field-win:hover { filter: brightness(1.07); }
+    .field-win:active { translate: 0 2px; box-shadow: 0 2px 0 #8e6682; }
+    @keyframes win-pop {
+      0% { opacity: 0; transform: translateY(14px) scale(.8); }
+      65% { opacity: 1; transform: translateY(-4px) scale(1.06); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .panel {
+      width: min(320px, 100%);
+      flex: none;
+      padding: 23px;
+      border: 2px solid #625369;
+      border-radius: 19px;
+      background: #fff9eee8;
+      box-shadow: 5px 7px 0 #55435d4d, inset 2px 2px #fff;
+    }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    h1 { min-width: 0; margin: 0 0 5px; font-size: 1.55rem; line-height: 1.15; }
+    .language-select { flex: none; width: 78px; height: 32px; padding: 2px 4px; border: 1px solid #8e7c96; border-radius: 6px; background: #fff; color: #30283b; font: 700 .82rem system-ui, sans-serif; cursor: pointer; }
+    .intro { margin: 0 0 17px; color: #62566b; font-size: .92rem; }
+    .legend { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 20px; }
+    .legend span {
+      display: grid;
+      place-items: center;
+      width: 31px;
+      height: 31px;
+      border: 1px solid #aa96ac;
+      border-radius: 8px;
+      background: #fff;
+      font-size: 20px;
+    }
+    .settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .setting { display: grid; gap: 5px; min-width: 0; }
+    .setting label { font-size: .81rem; font-weight: 800; }
+    .setting:not(.wide) label { display: flex; align-items: end; min-height: 2.4em; overflow-wrap: anywhere; }
+    .setting.wide { grid-column: 1 / -1; }
+    .number-control { display: flex; height: 39px; }
+    input[type="number"], select {
+      height: 39px;
+      min-width: 0;
+      padding: 6px 9px;
+      border: 1px solid #8e7c96;
+      border-radius: 6px;
+      background: #fff;
+      color: #30283b;
+      font: inherit;
+      font-weight: 600;
+    }
+    input[type="number"] { flex: 1; width: 0; border-radius: 6px 0 0 6px; appearance: textfield; }
+    input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+    select { width: 100%; }
+    input:focus-visible, select:focus-visible { outline: 2px solid #8d5fa0; outline-offset: 1px; }
+    .step-buttons { display: grid; width: 29px; height: 39px; flex: none; }
+    .step-buttons button {
+      padding: 0;
+      border: 1px solid #8e7c96;
+      border-left: 0;
+      background: linear-gradient(#f9e9fa, #d9bfdd);
+      color: #382944;
+      font: 10px/1 system-ui, sans-serif;
+      cursor: pointer;
+    }
+    .step-buttons button:first-child { border-radius: 0 6px 0 0; }
+    .step-buttons button:last-child { border-top: 0; border-radius: 0 0 6px 0; }
+    .step-buttons button:disabled { color: #a99baa; cursor: default; }
+    .step-buttons button:hover:not(:disabled) { background: #f8d7f0; }
+    .actions { display: grid; gap: 9px; margin-top: 18px; }
+    .action {
+      min-height: 39px;
+      padding: 7px 10px;
+      border: 1px solid #55445d;
+      border-radius: 7px;
+      background: linear-gradient(#fff4d9, #e4cda2);
+      box-shadow: 0 3px 0 #75657a;
+      color: #33273d;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .action:hover { filter: brightness(1.05); }
+    .action:active { transform: translateY(2px); box-shadow: 0 1px 0 #75657a; }
+    button[hidden] { display: none !important; }
+    .action.primary { background: linear-gradient(#e9f4d0, #b5d77f); }
+    .action.share { display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .action.share svg { width: 18px; height: 18px; }
+    .status { min-height: 43px; margin: 19px 0 0; font-weight: 800; }
+    .status a { overflow-wrap: anywhere; color: #674485; }
+    .status.won { color: #55822d; }
+    .hint { margin: 8px 0 0; color: #62566b; font-size: .8rem; }
+    @media (max-width: 760px) {
+      .layout { flex-direction: column; gap: 25px; padding: 25px 0 35px; }
+      .panel { width: min(560px, 100%); }
+    }
+    .label-short { display: none; }
+    @media (max-width: 360px) {
+      .label-full { display: none; }
+      .label-short { display: inline; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="layout">
+    <section class="machine" data-i18n-aria="field" aria-label="Game board">
+      <div class="machine-top"><span class="machine-title" data-i18n="brand">Switch Them All</span><span class="lights" aria-hidden="true"><span></span><span></span><span></span></span></div>
+      <div class="screen"><div class="board" id="board" role="group" data-i18n-aria="switches" aria-label="Switches"></div></div>
+      <button class="field-win" id="share-win" type="button" data-i18n="shareWin" hidden>🎉 Share victory</button>
+      <div class="machine-bottom" aria-hidden="true"></div>
+    </section>
+    <section class="panel" aria-labelledby="title">
+      <div class="panel-head">
+        <h1 id="title" data-i18n="title">Switch Them All</h1>
+        <select id="language" class="language-select" data-i18n-aria="language" aria-label="Language">
+          <option value="en" aria-label="English">🇬🇧 EN</option>
+          <option value="ru" aria-label="Русский">🇷🇺 RU</option>
+          <option value="de" aria-label="Deutsch">🇩🇪 DE</option>
+          <option value="fr" aria-label="Français">🇫🇷 FR</option>
+        </select>
+      </div>
+      <p class="intro" data-i18n="intro">Make every tile show the same emoji. A press advances the affected tiles to the next one.</p>
+      <div class="legend" id="legend" data-i18n-aria="legend" aria-label="Switch positions"></div>
+      <div class="settings">
+        <div class="setting">
+          <label for="rows" data-i18n="rows">Rows</label>
+          <div class="number-control"><input id="rows" type="number" min="2" max="8" step="1" inputmode="numeric"><div class="step-buttons"><button type="button" data-key="rows" data-step="1" data-i18n-aria="addRow" aria-label="Add row">▲</button><button type="button" data-key="rows" data-step="-1" data-i18n-aria="removeRow" aria-label="Remove row">▼</button></div></div>
+        </div>
+        <div class="setting">
+          <label for="cols" data-i18n="cols">Columns</label>
+          <div class="number-control"><input id="cols" type="number" min="2" max="8" step="1" inputmode="numeric"><div class="step-buttons"><button type="button" data-key="cols" data-step="1" data-i18n-aria="addCol" aria-label="Add column">▲</button><button type="button" data-key="cols" data-step="-1" data-i18n-aria="removeCol" aria-label="Remove column">▼</button></div></div>
+        </div>
+        <div class="setting">
+          <label for="positions"><span class="label-full" data-i18n="positions">Positions</span><span class="label-short" data-i18n="positionsShort">Count</span></label>
+          <div class="number-control"><input id="positions" type="number" min="2" max="10" step="1" inputmode="numeric" data-i18n-aria="positions" aria-label="Positions"><div class="step-buttons"><button type="button" data-key="positions" data-step="1" data-i18n-aria="addPosition" aria-label="Add position">▲</button><button type="button" data-key="positions" data-step="-1" data-i18n-aria="removePosition" aria-label="Remove position">▼</button></div></div>
+        </div>
+        <div class="setting wide">
+          <label for="mode" data-i18n="modeLabel">Changed on press</label>
+          <select id="mode"><option value="neighbors" data-i18n="modeNeighbors">Selected + 4 neighbors</option><option value="line" data-i18n="modeLine">Entire row + column</option></select>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="action" id="restart" type="button" data-i18n="restart">Restart</button>
+        <button class="action primary" id="new" type="button" data-i18n="newGame">New game</button>
+        <button class="action share" id="share" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8.6 10.8 6.8-4.3m-6.8 6.7 6.8 4.3"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="18" cy="19" r="2.5"/></svg><span data-i18n="share">Share</span></button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+      <p class="hint" id="hint"></p>
+    </section>
+  </main>
+  <script>
+    (() => {
+      const emoji = ['🍒', '🍏', '🍋', '💎', '⭐️', '⚽️', '🍄', '🌸', '🌵', '👻'];
+      const tint = ['#ffd4dc', '#d2edc5', '#fff0b5', '#b9ebff', '#fff0a8', '#e5e8ed', '#f7d1ca', '#f9d5ea', '#d3ebbc', '#e8dff8'];
+      const $ = id => document.getElementById(id);
+      const ui = { board: $('board'), legend: $('legend'), rows: $('rows'), cols: $('cols'), positions: $('positions'), mode: $('mode'), language: $('language'), status: $('status'), hint: $('hint'), shareWin: $('share-win') };
+      const query = new URLSearchParams(location.search);
+      const translations = {
+        en: {
+          pageTitle: 'Switch Them All', title: 'Switch Them All', brand: 'Switch Them All', language: 'Language',
+          field: 'Game board', switches: 'Switches', legend: 'Switch positions',
+          intro: 'Make every tile show the same emoji. A press advances the affected tiles to the next one.',
+          rows: 'Rows', cols: 'Columns', positions: 'Positions', positionsShort: 'Count',
+          modeLabel: 'Changed on press', modeNeighbors: 'Selected + 4 neighbors', modeLine: 'Entire row + column',
+          addRow: 'Add row', removeRow: 'Remove row', addCol: 'Add column', removeCol: 'Remove column',
+          addPosition: 'Add position', removePosition: 'Remove position',
+          restart: 'Restart', newGame: 'New game', share: 'Share', shareWin: '🎉 Share victory',
+          hintNeighbors: 'A press changes the selected tile and its neighbors above, below, left and right.',
+          hintLine: 'A press changes the entire row and column, including the selected tile.',
+          tile: (r, c, face, value, total) => `Row ${r}, column ${c}: ${face}, position ${value} of ${total}`,
+          legendItem: n => `Position ${n}`,
+          status: (moves, face, matched, total) => `Moves: ${moves} · Most common: ${face} ${matched} of ${total}`,
+          won: (moves, face) => `Solved! All ${face} match · Moves: ${moves}`,
+          victory: moves => `Solved in ${moves} moves 🎉`,
+          linkCopied: 'Link copied. Send it to a friend.', resultCopied: 'Result and link copied.',
+          copyLink: 'Copy this link: ', link: 'Link: '
+        },
+        ru: {
+          pageTitle: 'Switch Them All', title: 'Switch Them All', brand: 'Switch Them All', language: 'Язык',
+          field: 'Игровое поле', switches: 'Переключатели', legend: 'Положения переключателя',
+          intro: 'Сделайте все эмодзи на поле одинаковыми. Нажатие переводит выбранные клетки к следующему эмодзи.',
+          rows: 'Строки', cols: 'Столбцы', positions: 'Количество положений', positionsShort: 'Кол-во',
+          modeLabel: 'Что меняется при нажатии', modeNeighbors: 'Выбранный и 4 соседа', modeLine: 'Вся строка и столбец',
+          addRow: 'Добавить строку', removeRow: 'Убрать строку', addCol: 'Добавить столбец', removeCol: 'Убрать столбец',
+          addPosition: 'Добавить положение', removePosition: 'Убрать положение',
+          restart: 'Начать заново', newGame: 'Новая игра', share: 'Поделиться', shareWin: '🎉 Поделиться победой',
+          hintNeighbors: 'Нажатие меняет выбранную клетку и соседей сверху, снизу, слева и справа.',
+          hintLine: 'Нажатие меняет всю строку и столбец, включая выбранную клетку.',
+          tile: (r, c, face, value, total) => `Строка ${r}, столбец ${c}: ${face}, положение ${value} из ${total}`,
+          legendItem: n => `Положение ${n}`,
+          status: (moves, face, matched, total) => `Ходов: ${moves} · Больше всего: ${face} ${matched} из ${total}`,
+          won: (moves, face) => `Готово! Все ${face} одинаковые · Ходов: ${moves}`,
+          victory: moves => `Решил за ${moves} ходов 🎉`,
+          linkCopied: 'Ссылка скопирована — отправьте её другу.', resultCopied: 'Результат и ссылка скопированы.',
+          copyLink: 'Скопируйте ссылку: ', link: 'Ссылка: '
+        },
+        de: {
+          pageTitle: 'Switch Them All', title: 'Switch Them All', brand: 'Switch Them All', language: 'Sprache',
+          field: 'Spielfeld', switches: 'Schalter', legend: 'Schalterstellungen',
+          intro: 'Stelle alle Felder auf dasselbe Emoji. Ein Klick schaltet betroffene Felder zum nächsten Emoji.',
+          rows: 'Zeilen', cols: 'Spalten', positions: 'Anzahl der Stellungen', positionsShort: 'Anzahl',
+          modeLabel: 'Änderung beim Klick', modeNeighbors: 'Gewähltes + 4 Nachbarn', modeLine: 'Ganze Zeile + Spalte',
+          addRow: 'Zeile hinzufügen', removeRow: 'Zeile entfernen', addCol: 'Spalte hinzufügen', removeCol: 'Spalte entfernen',
+          addPosition: 'Stellung hinzufügen', removePosition: 'Stellung entfernen',
+          restart: 'Neustart', newGame: 'Neues Spiel', share: 'Teilen', shareWin: '🎉 Sieg teilen',
+          hintNeighbors: 'Ein Klick ändert das gewählte Feld und seine Nachbarn oben, unten, links und rechts.',
+          hintLine: 'Ein Klick ändert die ganze Zeile und Spalte, einschließlich des gewählten Feldes.',
+          tile: (r, c, face, value, total) => `Zeile ${r}, Spalte ${c}: ${face}, Stellung ${value} von ${total}`,
+          legendItem: n => `Stellung ${n}`,
+          status: (moves, face, matched, total) => `Züge: ${moves} · Am häufigsten: ${face} ${matched} von ${total}`,
+          won: (moves, face) => `Gelöst! Alle ${face} gleich · Züge: ${moves}`,
+          victory: moves => `In ${moves} Zügen gelöst 🎉`,
+          linkCopied: 'Link kopiert. Teile ihn mit Freunden.', resultCopied: 'Ergebnis und Link kopiert.',
+          copyLink: 'Link kopieren: ', link: 'Link: '
+        },
+        fr: {
+          pageTitle: 'Switch Them All', title: 'Switch Them All', brand: 'Switch Them All', language: 'Langue',
+          field: 'Plateau de jeu', switches: 'Interrupteurs', legend: 'Positions des interrupteurs',
+          intro: 'Mettez le même emoji sur toutes les cases. Un clic passe les cases touchées à l’emoji suivant.',
+          rows: 'Lignes', cols: 'Colonnes', positions: 'Nombre de positions', positionsShort: 'Nombre',
+          modeLabel: 'Cases modifiées', modeNeighbors: 'Case choisie + 4 voisines', modeLine: 'Ligne et colonne entières',
+          addRow: 'Ajouter une ligne', removeRow: 'Retirer une ligne', addCol: 'Ajouter une colonne', removeCol: 'Retirer une colonne',
+          addPosition: 'Ajouter une position', removePosition: 'Retirer une position',
+          restart: 'Recommencer', newGame: 'Nouvelle partie', share: 'Partager', shareWin: '🎉 Partager la victoire',
+          hintNeighbors: 'Un clic change la case choisie et ses voisines en haut, en bas, à gauche et à droite.',
+          hintLine: 'Un clic change toute la ligne et la colonne, y compris la case choisie.',
+          tile: (r, c, face, value, total) => `Ligne ${r}, colonne ${c} : ${face}, position ${value} sur ${total}`,
+          legendItem: n => `Position ${n}`,
+          status: (moves, face, matched, total) => `Coups : ${moves} · Le plus fréquent : ${face} ${matched} sur ${total}`,
+          won: (moves, face) => `Résolu ! Toutes les cases sont ${face} · Coups : ${moves}`,
+          victory: moves => `Résolu en ${moves} coups 🎉`,
+          linkCopied: 'Lien copié. Envoyez-le à un ami.', resultCopied: 'Résultat et lien copiés.',
+          copyLink: 'Copiez ce lien : ', link: 'Lien : '
+        }
+      };
+      const valid = (value, min, max, fallback) => {
+        const n = Number(value);
+        return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
+      };
+      const freshSeed = () => {
+        const bytes = new Uint32Array(2);
+        crypto.getRandomValues(bytes);
+        return Array.from(bytes, n => n.toString(36)).join('-');
+      };
+      let config = {
+        rows: valid(query.get('m'), 2, 8, 4),
+        cols: valid(query.get('n'), 2, 8, 4),
+        positions: valid(query.get('k'), 2, 10, 3),
+        mode: query.get('mode') === 'line' ? 'line' : 'neighbors',
+        lang: Object.hasOwn(translations, query.get('lang')) ? query.get('lang') : 'en',
+        seed: query.get('seed') || freshSeed()
+      };
+      let state = [];
+      let moves = 0;
+      const tr = () => translations[config.lang];
+
+      function applyLanguage() {
+        const words = tr();
+        document.documentElement.lang = config.lang;
+        document.title = words.pageTitle;
+        ui.language.value = config.lang;
+        document.querySelectorAll('[data-i18n]').forEach(node => { node.textContent = words[node.dataset.i18n]; });
+        document.querySelectorAll('[data-i18n-aria]').forEach(node => { node.setAttribute('aria-label', words[node.dataset.i18nAria]); });
+      }
+
+      function rng(seed) {
+        let value = 2166136261;
+        for (const char of seed) value = Math.imul(value ^ char.charCodeAt(0), 16777619);
+        return () => {
+          value += 0x6d2b79f5;
+          let x = value;
+          x = Math.imul(x ^ x >>> 15, x | 1);
+          x ^= x + Math.imul(x ^ x >>> 7, x | 61);
+          return ((x ^ x >>> 14) >>> 0) / 4294967296;
+        };
+      }
+
+      function affected(row, col, r, c) {
+        return config.mode === 'line'
+          ? r === row || c === col
+          : Math.abs(r - row) + Math.abs(c - col) <= 1;
+      }
+
+      function turn(board, row, col) {
+        const changed = [];
+        for (let r = 0; r < config.rows; r++) {
+          for (let c = 0; c < config.cols; c++) {
+            if (affected(row, col, r, c)) {
+              const index = r * config.cols + c;
+              board[index] = (board[index] + 1) % config.positions;
+              changed.push(index);
+            }
+          }
+        }
+        return changed;
+      }
+
+      function isSolved(board) {
+        return board.length > 0 && board.every(value => value === board[0]);
+      }
+
+      function startingBoard() {
+        const board = Array(config.rows * config.cols).fill(0);
+        if (config.seed === 'cherry') return board;
+        const random = rng(`${config.rows}x${config.cols}:${config.positions}:${config.mode}:${config.seed}`);
+        for (let i = 0; i < 5 + Math.ceil(board.length * .55); i++) {
+          turn(board, Math.floor(random() * config.rows), Math.floor(random() * config.cols));
+        }
+        if (isSolved(board)) turn(board, 0, 0);
+        return board;
+      }
+
+      function gameUrl(base = location.href) {
+        const url = new URL(base);
+        url.searchParams.set('m', config.rows);
+        url.searchParams.set('n', config.cols);
+        url.searchParams.set('k', config.positions);
+        url.searchParams.set('mode', config.mode);
+        url.searchParams.set('lang', config.lang);
+        url.searchParams.set('seed', config.seed);
+        return url;
+      }
+
+      function syncUrl() {
+        history.replaceState(null, '', gameUrl());
+      }
+
+      function update(changed = []) {
+        const words = tr();
+        for (let i = 0; i < state.length; i++) {
+          const button = ui.board.children[i];
+          const face = button.firstElementChild;
+          const value = state[i];
+          face.textContent = emoji[value];
+          button.style.setProperty('--tint', tint[value]);
+          button.setAttribute('aria-label', words.tile(Math.floor(i / config.cols) + 1, i % config.cols + 1, emoji[value], value + 1, config.positions));
+          if (changed.includes(i) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            face.getAnimations().forEach(animation => animation.cancel());
+            face.animate([
+              { transform: 'scale(.55) rotate(-25deg)', opacity: .55 },
+              { transform: 'scale(1.22) rotate(8deg)', opacity: 1, offset: .62 },
+              { transform: 'scale(1) rotate(0)' }
+            ], { duration: 360, easing: 'cubic-bezier(.2,.8,.25,1)' });
+          }
+        }
+        const counts = Array(config.positions).fill(0);
+        for (const value of state) counts[value]++;
+        const matched = Math.max(...counts);
+        const face = emoji[counts.indexOf(matched)];
+        const won = isSolved(state);
+        ui.board.classList.toggle('won', won);
+        ui.shareWin.hidden = !won || config.seed === 'cherry';
+        ui.status.classList.toggle('won', won);
+        ui.status.textContent = won ? words.won(moves, face) : words.status(moves, face, matched, state.length);
+      }
+
+      function render() {
+        applyLanguage();
+        ui.board.style.setProperty('--cols', config.cols);
+        ui.board.style.setProperty('--board-width', `${config.cols * 62 + (config.cols - 1) * 6}px`);
+        for (const key of ['rows', 'cols', 'positions']) ui[key].value = config[key];
+        ui.mode.value = config.mode;
+        document.querySelectorAll('.step-buttons button').forEach(button => {
+          const min = 2;
+          const current = config[button.dataset.key];
+          button.disabled = Number(button.dataset.step) > 0 ? current === (button.dataset.key === 'positions' ? 10 : 8) : current === min;
+        });
+        ui.legend.replaceChildren();
+        for (let i = 0; i < config.positions; i++) {
+          const item = document.createElement('span');
+          item.textContent = emoji[i];
+          item.title = tr().legendItem(i + 1);
+          ui.legend.append(item);
+        }
+        ui.hint.textContent = config.mode === 'line' ? tr().hintLine : tr().hintNeighbors;
+        ui.board.replaceChildren();
+        for (let r = 0; r < config.rows; r++) {
+          for (let c = 0; c < config.cols; c++) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'tile';
+            button.innerHTML = '<span class="emoji" aria-hidden="true"></span>';
+            button.addEventListener('click', () => {
+              const changed = turn(state, r, c);
+              moves++;
+              update(changed);
+            });
+            ui.board.append(button);
+          }
+        }
+        update();
+      }
+
+      function start(next) {
+        config = next;
+        state = startingBoard();
+        moves = 0;
+        syncUrl();
+        render();
+      }
+
+      function applyNumbers() {
+        const rows = valid(ui.rows.value, 2, 8, NaN);
+        const cols = valid(ui.cols.value, 2, 8, NaN);
+        const positions = valid(ui.positions.value, 2, 10, NaN);
+        if (rows && cols && positions && (rows !== config.rows || cols !== config.cols || positions !== config.positions)) {
+          start({ ...config, rows, cols, positions });
+        }
+      }
+      for (const key of ['rows', 'cols', 'positions']) {
+        ui[key].addEventListener('input', applyNumbers);
+        ui[key].addEventListener('change', () => {
+          const min = 2;
+          const max = key === 'positions' ? 10 : 8;
+          if (!valid(ui[key].value, min, max, NaN)) ui[key].value = config[key];
+        });
+      }
+      document.querySelectorAll('.step-buttons button').forEach(button => {
+        button.addEventListener('click', () => {
+          const key = button.dataset.key;
+          const min = 2;
+          const max = key === 'positions' ? 10 : 8;
+          const current = valid(ui[key].value, min, max, config[key]);
+          const next = Math.min(max, Math.max(min, current + Number(button.dataset.step)));
+          if (next !== config[key]) start({ ...config, [key]: next });
+        });
+      });
+      ui.mode.addEventListener('change', () => start({ ...config, mode: ui.mode.value }));
+      ui.language.addEventListener('change', () => {
+        config.lang = ui.language.value;
+        syncUrl();
+        applyLanguage();
+        for (let i = 0; i < ui.legend.children.length; i++) ui.legend.children[i].title = tr().legendItem(i + 1);
+        ui.hint.textContent = config.mode === 'line' ? tr().hintLine : tr().hintNeighbors;
+        update();
+      });
+      $('restart').addEventListener('click', () => start({ ...config }));
+      $('new').addEventListener('click', () => start({ ...config, seed: freshSeed() }));
+      async function shareGame(victory = false) {
+        const words = tr();
+        const message = victory ? words.victory(moves) : '';
+        const url = gameUrl(location.protocol === 'file:' ? 'https://porfirion.github.io/switch/' : location.href).href;
+        const mobile = navigator.userAgentData?.mobile === true || /Android|iPhone|iPod/i.test(navigator.userAgent);
+        if (mobile && location.protocol === 'https:' && typeof navigator.share === 'function') {
+          try {
+            await navigator.share({ title: words.title, text: message, url });
+            return;
+          } catch (error) {
+            if (error?.name === 'AbortError') return;
+          }
+        }
+        try {
+          await navigator.clipboard.writeText(message ? `${message}\n${url}` : url);
+          ui.status.textContent = message ? words.resultCopied : words.linkCopied;
+        } catch {
+          const link = document.createElement('a');
+          link.href = url;
+          link.textContent = url;
+          ui.status.replaceChildren(message ? `${message} · ${words.link}` : words.copyLink, link);
+        }
+      }
+      $('share').addEventListener('click', () => shareGame());
+      ui.shareWin.addEventListener('click', () => shareGame(true));
+      start(config);
+    })();
+  </script>
+</body>
+</html>
