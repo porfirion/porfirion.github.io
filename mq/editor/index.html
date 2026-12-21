@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Редактор карты эмодзи</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./map-data.js" defer></script>
+  <script src="./script.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div><h1>Карта эмодзи</h1><p id="status">Загрузка карты…</p></div>
+    <div class="top-actions">
+      <button id="open-file" type="button">Открыть JSON</button>
+      <input id="file-input" type="file" accept=".json,application/json" hidden>
+      <button id="download" type="button" class="primary">Скачать JSON</button>
+      <button id="load-map" type="button">Наша карта</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-tabs" role="tablist" aria-label="Разделы редактора">
+        <button id="tab-brush" type="button" role="tab" aria-controls="panel-brush" aria-selected="true">Кисть</button>
+        <button id="tab-objects" type="button" role="tab" aria-controls="panel-objects" aria-selected="false">Объекты</button>
+        <button id="tab-map" type="button" role="tab" aria-controls="panel-map" aria-selected="false">Карта</button>
+      </div>
+      <section id="panel-brush" class="panel" role="tabpanel" aria-labelledby="tab-brush">
+        <h2>Кисть</h2>
+        <div class="tool-row">
+          <button id="paint-tool" class="tool-icon selected" type="button" title="Кисть" aria-label="Кисть" aria-pressed="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 12 8-8a2 2 0 0 1 3 3l-8 8"/><path d="m9 12 3 3"/><path d="M7 14c-2 0-3 1-3 3 0 2-1 4-2 5 3-1 5-1 7-2 2-1 2-3 2-4"/></svg>
+          </button>
+          <button id="erase-tool" class="tool-icon" type="button" title="Ластик" aria-label="Ластик" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 3 12 12a2 2 0 0 1 0 3l-4 4H9L2 15a2 2 0 0 1 0-3l7-9z"/><path d="m5 18 7-7"/><path d="M17 22h5"/></svg>
+          </button>
+        </div>
+        <div id="palette" class="palette" aria-label="Текущий набор эмодзи"></div>
+        <div id="add-emoji-panel" hidden>
+          <div class="add-emoji">
+            <input id="emoji-input" aria-label="Новый эмодзи" placeholder="Любой эмодзи" maxlength="12">
+            <button id="add-emoji" type="button">Добавить</button>
+          </div>
+          <input id="emoji-search" type="search" aria-label="Поиск эмодзи" placeholder="Поиск по набору">
+          <div id="emoji-catalog" class="catalog" aria-label="Набор эмодзи"></div>
+        </div>
+        <p class="hint">Правый клик по эмодзи убирает его из набора.</p>
+        <details class="opacity-settings">
+          <summary>Видимость эмодзи</summary>
+          <div id="opacity-list"></div>
+        </details>
+      </section>
+
+      <section id="panel-objects" class="panel" role="tabpanel" aria-labelledby="tab-objects" hidden>
+        <div class="section-title"><h2>Объекты</h2><button id="add-object" type="button">+ Объект</button></div>
+        <p class="hint">Выберите объект и щёлкните клетку, чтобы поставить его. Пустые координаты означают, что объект запланирован.</p>
+        <div id="object-list" class="object-list"></div>
+        <form id="object-form" hidden>
+          <label>Название <textarea id="object-name" rows="2" required></textarea></label>
+          <label>Эмодзи <input id="object-emoji" maxlength="12" placeholder="📍"></label>
+          <div class="form-grid">
+            <label>X <input id="object-x" type="number" min="1"></label>
+            <label>Y <input id="object-y" type="number" min="1"></label>
+            <label>План X <input id="object-planned-x" type="number" min="1"></label>
+            <label>План Y <input id="object-planned-y" type="number" min="1"></label>
+          </div>
+          <div class="form-actions"><button type="submit" class="primary">Применить</button><button id="remove-object" type="button">Удалить</button></div>
+        </form>
+      </section>
+
+      <section id="panel-map" class="panel" role="tabpanel" aria-labelledby="tab-map" hidden>
+        <h2>Карта</h2>
+        <label>Название <input id="map-name"></label>
+        <div class="form-grid"><label>Ширина <input id="map-width" type="number" min="1" max="150"></label><label>Высота <input id="map-height" type="number" min="1" max="150"></label></div>
+        <button id="resize-map" type="button">Изменить размер</button>
+        <label>URL карты или публичного Gist <input id="map-url" type="url" placeholder="https://…/map.json или gist.github.com/…"></label>
+        <button id="load-url" type="button">Загрузить по URL</button>
+        <p class="hint">Наша карта: <a href="./map.json" target="_blank" rel="noopener">map.json</a></p>
+        <p class="hint">Ссылка при открытии редактора: <code>?map=URL</code>. JSON-файл также можно открыть и скачать кнопками вверху.</p>
+      </section>
+    </aside>
+
+    <section class="workspace" aria-label="Поле карты">
+      <div class="map-toolbar"><span id="map-info"></span><span id="cursor-info">Наведите на клетку</span><label>Масштаб <input id="zoom" type="range" min="4" max="52" value="34"><output id="zoom-value">34</output></label><button id="fit-map" type="button" title="Показать карту целиком">Вместить</button><button id="toggle-grid" type="button" class="selected" aria-pressed="true">Сетка</button></div>
+      <div class="map-scroll"><div id="grid" class="grid" role="grid" aria-label="Карта эмодзи"></div></div>
+    </section>
+  </main>
+</body>
+</html>
