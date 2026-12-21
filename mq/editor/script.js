@@ -56,7 +56,15 @@ function normalize(input) {
       if (typeof value === 'number' && Number.isFinite(value)) opacity[emoji] = Math.max(0, Math.min(1, value));
     }
   }
-  return {version: 1, name: String(input.name ?? 'Новая карта'), width, height, cells, palette, objects, opacity};
+  const backgrounds = {};
+  if (input.backgrounds && typeof input.backgrounds === 'object' && !Array.isArray(input.backgrounds)) {
+    for (const [emoji, color] of Object.entries(input.backgrounds)) {
+      if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) backgrounds[emoji] = color.toLowerCase();
+    }
+  }
+  const emojiSize = Number(input.emojiSize);
+  return {version: 1, name: String(input.name ?? 'Новая карта'), width, height, cells, palette, objects, opacity, backgrounds,
+    emojiSize: Number.isFinite(emojiSize) && emojiSize >= 0.5 && emojiSize <= 1.4 ? emojiSize : 1};
 }
 
 function serialize() { return JSON.stringify(map, null, 2) + '\n'; }
@@ -74,6 +82,8 @@ function setMap(data, message) {
   $('map-name').value = map.name;
   $('map-width').value = map.width;
   $('map-height').value = map.height;
+  $('emoji-size').value = Math.round(map.emojiSize * 100);
+  $('emoji-size-value').textContent = `${$('emoji-size').value}%`;
   renderPalette(); renderObjects(); renderGrid();
   try { localStorage.setItem('mq-editor-draft', serialize()); } catch {}
   status(message);
@@ -111,8 +121,9 @@ function renderOpacityControls() {
   const root = $('opacity-list'); root.replaceChildren();
   const types = [...new Set([...map.palette, ...map.cells.flat().filter(Boolean), ...map.objects.map(item => item.emoji).filter(Boolean)])];
   for (const emoji of types) {
-    const row = document.createElement('label'); row.className = 'opacity-row';
+    const row = document.createElement('div'); row.className = 'opacity-row';
     const symbol = document.createElement('span'); symbol.textContent = emoji;
+    symbol.style.backgroundColor = map.backgrounds[emoji] || '';
     const slider = document.createElement('input'); slider.type = 'range'; slider.min = '0'; slider.max = '100';
     slider.value = Math.round((map.opacity[emoji] ?? 1) * 100);
     slider.setAttribute('aria-label', `Видимость ${emoji}`);
@@ -123,7 +134,24 @@ function renderOpacityControls() {
       for (const glyph of glyphsByEmoji.get(emoji) || []) glyph.style.opacity = map.opacity[emoji];
       changed();
     });
-    row.append(symbol, slider, output); root.append(row);
+    const color = document.createElement('input'); color.type = 'color'; color.value = map.backgrounds[emoji] || '#ffffff';
+    color.setAttribute('aria-label', `Цвет фона ${emoji}`);
+    const clear = document.createElement('button'); clear.type = 'button'; clear.textContent = '×';
+    clear.title = `Убрать фон ${emoji}`; clear.setAttribute('aria-label', clear.title);
+    clear.disabled = !map.backgrounds[emoji];
+    color.addEventListener('input', () => {
+      map.backgrounds[emoji] = color.value;
+      symbol.style.backgroundColor = color.value;
+      clear.disabled = false;
+      for (const glyph of glyphsByEmoji.get(emoji) || []) glyph.parentElement.style.backgroundColor = color.value;
+      changed();
+    });
+    clear.addEventListener('click', () => {
+      delete map.backgrounds[emoji]; symbol.style.backgroundColor = ''; color.value = '#ffffff'; clear.disabled = true;
+      for (const glyph of glyphsByEmoji.get(emoji) || []) glyph.parentElement.style.backgroundColor = '';
+      changed();
+    });
+    row.append(symbol, slider, output, color, clear); root.append(row);
   }
 }
 
@@ -198,6 +226,7 @@ function setGlyph(glyph, emoji) {
   glyph.dataset.emoji = emoji;
   glyph.textContent = emoji;
   glyph.style.opacity = map.opacity[emoji] ?? 1;
+  if (glyph.parentElement?.classList.contains('cell')) glyph.parentElement.style.backgroundColor = map.backgrounds[emoji] || '';
   if (emoji) {
     if (!glyphsByEmoji.has(emoji)) glyphsByEmoji.set(emoji, new Set());
     glyphsByEmoji.get(emoji).add(glyph);
@@ -207,6 +236,7 @@ function setGlyph(glyph, emoji) {
 function renderGrid() {
   const root = $('grid'); root.style.gridTemplateColumns = `repeat(${map.width}, var(--cell-size))`;
   root.style.setProperty('--cell-size', `${$('zoom').value}px`);
+  root.style.setProperty('--emoji-size', map.emojiSize);
   glyphsByEmoji = new Map();
   const byCell = new Map();
   for (const item of map.objects) if (item.x && item.y && item.x <= map.width && item.y <= map.height) {
@@ -222,6 +252,7 @@ function renderGrid() {
     const glyph = document.createElement('span'); glyph.className = 'cell-glyph';
     setGlyph(glyph, objects.length ? objects.at(-1).emoji || '📍' : map.cells[y][x]);
     cell.append(glyph);
+    cell.style.backgroundColor = map.backgrounds[glyph.dataset.emoji] || '';
     if (objects.length) {
       cell.classList.add('has-object');
       if (objects.some(item => item.id === selectedObjectId)) cell.classList.add('object-selected');
@@ -329,6 +360,12 @@ function setZoom(size) {
   $('grid').classList.toggle('compact', Number($('zoom').value) < 14);
 }
 $('zoom').addEventListener('input', event => setZoom(event.target.value));
+$('emoji-size').addEventListener('input', event => {
+  map.emojiSize = Number(event.target.value) / 100;
+  $('emoji-size-value').textContent = `${event.target.value}%`;
+  $('grid').style.setProperty('--emoji-size', map.emojiSize);
+  changed();
+});
 function showGridLines(visible) {
   $('grid').classList.toggle('grid-hidden', !visible);
   $('toggle-grid').classList.toggle('selected', visible);
@@ -385,6 +422,10 @@ try {
         item.emoji = source.emoji;
       }
     }
+  }
+  if (draft && !data.backgrounds && data.width === window.BUILTIN_MAP.width && data.height === window.BUILTIN_MAP.height
+      && data.objects?.[0]?.name === window.BUILTIN_MAP.objects[0].name) {
+    data.backgrounds = {...window.BUILTIN_MAP.backgrounds};
   }
   setMap(data, needsPaletteUpdate ? 'Набор дополнен эмодзи исходной карты' : draft ? 'Восстановлен локальный черновик' : 'Загружена исходная карта');
 } catch {

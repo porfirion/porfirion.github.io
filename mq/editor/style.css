@@ -13,9 +13,15 @@
 .cell-glyph{display:block;pointer-events:none}
 .opacity-settings{margin-top:14px;border-top:1px solid #e2ebe5;padding-top:10px}
 #opacity-list{max-height:230px;overflow:auto;margin-top:8px}
-.panel .opacity-row{display:grid;grid-template-columns:30px minmax(0,1fr) 40px;align-items:center;gap:8px;margin:4px 0;font-weight:400}
+.panel .opacity-row{display:grid;grid-template-columns:30px minmax(0,1fr) 35px 34px 26px;align-items:center;gap:5px;margin:4px 0;font-weight:400}
 .panel .opacity-row input{margin:0;padding:0}
 .opacity-row span{font-size:21px;line-height:1}
 .opacity-row output{text-align:right;font-size:12px;color:#62776d}
+.panel .opacity-row input[type="color"]{width:34px;height:29px;padding:2px;cursor:pointer}
+.opacity-row button{padding:2px;width:26px;height:29px}
+.opacity-row button:disabled{opacity:.4;cursor:default}
+.opacity-row span{display:grid;place-items:center;min-height:27px;border-radius:4px}
+.cell{font-size:calc(var(--cell-size) * var(--emoji-size, 1))}
 .grid.grid-hidden{border-color:transparent}
 .grid.grid-hidden .cell{border-color:transparent}
+.cell.has-object{background:#fff}
